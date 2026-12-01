@@ -1,0 +1,12 @@
+transformers
+accelerate
+scikit-learn
+scipy
+pandas
+pyarrow
+matplotlib
+python-pptx
+nbformat
+nbclient
+ipykernel
+tqdm

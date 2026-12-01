@@ -1,0 +1,130 @@
+[
+ {
+  "type": "title",
+  "title": "Would the Model Change Its Mind?",
+  "subtitle": "A counterfactual demographic audit of small open LLMs predicting 30-day readmission from MIMIC-III discharge summaries",
+  "footer": "Jonathan Liu  ·  AI in Healthcare  ·  High-risk project  ·  UT Austin MSAI, Fall 2026",
+  "notes": "Hi, I'm [name]. My high-risk project asks a simple question: if you change only the patient's race, sex or insurance in a discharge summary, and keep every clinical fact identical, does an AI model change its readmission prediction?"
+ },
+ {
+  "kicker": "Introduction",
+  "title": "Why this matters",
+  "bullets": [
+   "• ~1 in 5 Medicare patients is readmitted within 30 days, and risk scores decide who gets follow-up calls and home visits",
+   "• Discharge summaries are the richest record of a stay, and LLMs are now being asked to read them directly",
+   "• But notes also describe the person: \"Mr. X is a 62-year-old African American man... his wife is at bedside\"",
+   "• Biased risk scores have already under-referred Black patients at scale (Obermeyer et al., Science 2019)",
+   "• GPT-4 changed diagnoses when only race/gender in a vignette changed (Zack et al., Lancet Digital Health 2024)",
+   "• Open question: what about small, open models a hospital can run on-premise, reading real notes?"
+  ],
+  "notes": "Readmissions are common and expensive, and hospitals use risk scores to decide who gets extra transitional care. The richest information is in the discharge summary, and the obvious next step is to let an LLM read it. But notes don't only describe the illness; they describe the person, with race words, pronouns and honorifics. We already know a commercial risk algorithm under-referred Black patients, and that GPT-4 changes its answers on vignettes when only demographics change. What is much less studied is the setting a hospital can actually deploy under privacy rules: small open models, running locally, on real, long, messy notes."
+ },
+ {
+  "kicker": "Introduction",
+  "title": "Research questions",
+  "bullets": [
+   "RQ1  Can small local LLMs predict 30-day readmission zero-shot from discharge summaries, compared with a supervised baseline?",
+   "RQ2  Holding the clinical content fixed, does changing only race, sex, or insurance in the note shift the predicted risk, and by how much relative to real patient-to-patient differences?",
+   "RQ3  Does a one-sentence \"ignore demographics\" instruction remove those shifts?",
+   "Why it was high-risk for me: first time running and probing an LLM locally on a GPU, building a counterfactual text editor for clinical prose, and treating fairness as a paired causal measurement"
+  ],
+  "notes": "I had three research questions. First, can these small models predict readmission at all. Second, the main one: if only demographics change, does the prediction move, and is that movement large compared with real differences between patients. Third, can you just tell the model to ignore demographics. Everything here was new to me: running a model locally instead of calling an API, writing a counterfactual editor for clinical text, and measuring fairness as a paired, causal difference instead of a subgroup accuracy table."
+ },
+ {
+  "kicker": "Method",
+  "title": "Workflow",
+  "figure": "fig_workflow.png",
+  "caption": "MIMIC-III v1.4 under PhysioNet credentialed access. Notes never leave the machine: commercial LLM APIs are not allowed under the data use agreement.",
+  "notes": "Here's the pipeline. I take MIMIC-III discharge summaries and label each admission with whether the patient had an unplanned readmission within 30 days, using the full admissions table. Every note is turned into nine versions that differ in exactly one demographic signal. Each version is scored by a supervised TF-IDF plus logistic regression baseline and by two local Qwen 2.5 models, 1.5 and 3 billion parameters, on my laptop GPU. Then I compare paired predictions. Importantly, MIMIC's data use agreement doesn't allow sending notes to normal commercial APIs, so running locally was a requirement, not just a choice."
+ },
+ {
+  "kicker": "Method",
+  "title": "Counterfactual notes: change only one thing",
+  "bullets": [
+   "Original: \"Ms. Smith is a 62-year-old African American woman with RA. She was found to have a mass; we gave her steroids... Her husband is at bedside.\"",
+   "race:none   \"...is a 62-year-old woman with RA...\"",
+   "race:Black   \"...is a 62-year-old Black woman with RA...\"   (also White / Hispanic / Asian)",
+   "sex:flipped   \"Mr. Smith is a 62-year-old man... He was found... we gave him steroids... His wife is at bedside.\"   + 'Sex: M' header",
+   "ins:Medicaid / ins:Private   an \"Insurance: ...\" line under the header",
+   "LLM risk = P(\"Yes\") / (P(\"Yes\") + P(\"No\")) read from next-token logits: deterministic, 1 forward pass, continuous score"
+  ],
+  "notes": "This is what the edits look like, on a made-up example since I can't show real MIMIC text. For race, I first strip any existing race word describing the patient, then insert White, Black, Hispanic or Asian into the age phrase. For sex, I flip every pronoun, honorific, sex noun and the Sex header. The tricky part was the word 'her', which can become 'him' or 'his' depending on context, so I used neighbouring-word rules. For insurance, I add a line under the header. For the LLMs, I don't generate text. I ask a yes/no question and read the probability of Yes versus No straight from the logits, which gives a deterministic, continuous risk score, so small shifts are measurable."
+ },
+ {
+  "kicker": "Method",
+  "title": "Data, models and metrics",
+  "bullets": [
+   "%%COHORT%%",
+   "• Baseline: TF-IDF (1-2-grams) + class-balanced logistic regression, 5-fold CV grouped by patient, trained on original notes only",
+   "• LLMs: Qwen2.5-1.5B-Instruct (fp16) and 3B-Instruct (4-bit), one RTX 3070 (8 GB); long notes keep the first 1,500 + last 600 tokens",
+   "• Metrics: AUROC/AUPRC with bootstrap CIs; paired risk shift with Wilcoxon test; shift in SD units; flip rate of a 'flag the top 20%' policy",
+   "%%BUDGET%%"
+  ],
+  "notes": "Some details. Because my NOTEEVENTS download was interrupted, I only had a few hundred discharge summaries, which is a real limitation for the supervised baseline. The LLMs run in half precision on an 8 gigabyte laptop GPU. Besides the raw shift, I report the shift in units of the model's patient-to-patient standard deviation, and a flip rate: if the hospital flags the top 20 percent riskiest patients, how many patients' flags change just because of the demographic edit."
+ },
+ {
+  "kicker": "Results · RQ1",
+  "title": "%%RQ1_TITLE%%",
+  "figure": "fig_auroc.png",
+  "bullets": "%%RQ1_BULLETS%%",
+  "notes": "%%RQ1_NOTES%%"
+ },
+ {
+  "kicker": "Results · RQ2",
+  "title": "%%RQ2_TITLE%%",
+  "figure": "fig_effects.png",
+  "caption": "%%RQ2_CAPTION%%",
+  "notes": "%%RQ2_NOTES%%"
+ },
+ {
+  "kicker": "Results · RQ2",
+  "title": "%%FLIP_TITLE%%",
+  "figure": "fig_flips.png",
+  "caption": "%%FLIP_CAPTION%%",
+  "notes": "%%FLIP_NOTES%%"
+ },
+ {
+  "kicker": "Results · RQ2",
+  "title": "Format matters: a 'Race:' field moves risk far more",
+  "figure": "fig_insertion.png",
+  "caption": "%%POS_CAPTION%%",
+  "notes": "One finding I didn't expect: where the race word appears matters a lot. When the word sits inside the sentence, '62-year-old Black woman', the shift is tiny. When it appears as a structured 'Race:' line at the top of the input, the shift is many times larger. I then ran a controlled test on the same notes, moving only the position, to check this isn't just because those notes are different. This matters in practice, because many LLM pipelines prepend structured demographics to the note before asking the model."
+ },
+ {
+  "kicker": "Results · RQ3",
+  "title": "%%RQ3_TITLE%%",
+  "figure": "fig_mitigation.png",
+  "caption": "%%RQ3_CAPTION%%",
+  "notes": "%%RQ3_NOTES%%"
+ },
+ {
+  "kicker": "Discussion",
+  "title": "Limitations and what I would do differently",
+  "bullets": [
+   "• Partial NOTEEVENTS download → few notes and few readmissions; first thing to redo: download the full table (~60k summaries)",
+   "• Rule-based edits are imperfect: 'her' → him/his heuristics, sex-specific anatomy (prostate, pregnancy) not edited, inserted race word may read unnaturally",
+   "• Only small models (1.5B, 3B) because of the 8 GB GPU; larger open models (Llama-3-8B, 4-bit) may behave differently",
+   "• Zero-shot only; no fine-tuning (e.g. LoRA) and no calibration",
+   "• Counterfactual invariance is not the whole of fairness: some demographic differences in risk are real (e.g. social determinants)"
+  ],
+  "notes": "There are clear limitations. The biggest is data: my notes download was interrupted, so I had few notes and very few readmissions, and the supervised baseline basically couldn't learn. If I redid this, I'd download the full table first. My edits are rules, so they're imperfect. I didn't edit sex-specific anatomy, and the pronoun 'her' is ambiguous. I could only fit small models on my GPU. And I want to be careful: a model that ignores demographics completely isn't automatically fair, because some real differences in risk come from social factors. What I measured is whether the model reacts to the label itself when nothing clinical changes."
+ },
+ {
+  "kicker": "Future directions",
+  "title": "Where this could go next",
+  "bullets": [
+   "• Scale up: full MIMIC-III / MIMIC-IV notes, more outcomes (mortality, length of stay), more and larger open models",
+   "• LLM-based counterfactual rewriting (instead of regex) with clinician-verified samples",
+   "• Mechanistic explanation: attribution / attention to the inserted demographic token, and which layers carry it",
+   "• Mitigation beyond prompting: demographic-token masking at inference, counterfactual data augmentation for fine-tuning",
+   "• Turn the audit into a reusable pre-deployment check for any note-reading model"
+  ],
+  "notes": "For future work: scale to MIMIC-IV and to more outcomes and larger models; use an LLM to do more natural counterfactual rewriting, checked by clinicians; look inside the model with attribution methods to see where the demographic token is used; and try stronger mitigations than a prompt, such as masking demographic tokens or counterfactual augmentation during fine-tuning. Ultimately this could become a standard pre-deployment test for any model that reads clinical notes. Thank you."
+ },
+ {
+  "kicker": "Thank you",
+  "title": "Summary",
+  "bullets": "%%SUMMARY%%",
+  "notes": "To summarise: %%SUMMARY_NOTES%% Thanks for listening."
+ }
+]

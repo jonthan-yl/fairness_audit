@@ -1,0 +1,16 @@
+.venv/
+data/
+results/*.parquet
+__pycache__/
+report/*.aux
+report/*.log
+report/*.bbl
+report/*.blg
+report/*.out
+results/lr_coefficients.csv
+run_llms.cmd
+report/build.log
+report/*.fls
+report/*.fdb_latexmk
+slides/preview/
+results/analyze_out.txt
